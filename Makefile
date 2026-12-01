@@ -4,9 +4,10 @@ RED    := \033[0;31m
 SRCS	=	parsing.py \
 			fly_in.py \
 			utils.py
+MAPS	?= maps/maps/easy/01_linear_path.txt
 
 run: install
-	venv/bin/python3 fly_in.py
+	venv/bin/python3 fly_in.py $(MAPS)
 
 install: venv/bin/python3
 	@echo "$(GREEN)installing all dependencies...$(NC)"

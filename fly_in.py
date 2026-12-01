@@ -1,24 +1,21 @@
 import sys
 from parsing import Parser
 from utils import Graph
-from shortest_path import Pathfinding
+from shortest_path import PathFinding
 from pprint import pprint
 
 
 def main() -> None:
     print("=== FLY-IN ===")
-    file_to_parse = sys.argv[1] if len(sys.argv) > 1 else "map.txt"
     try:
+        file_to_parse = sys.argv[1]
+        print(file_to_parse)
         parser = Parser(file_to_parse)
         parsed_map = parser.parse()
         graph = Graph(parsed_map)
-        p = Pathfinding(graph)
-        for drone_id in range(p.drone_count):
-            p.resolve("start", drone_id)
-            p.get_shortest_path("goal")
-        pprint([p.drone_schedules[drone_id]
-                for drone_id in range(p.drone_count)])
-
+        pcc = PathFinding(graph)
+        pcc.resolve([x for x in graph.zone if x.name == "start"][0])
+        print([(x.name, x.dist) for x in graph.zone])
     except Exception as e:
         print(f"Error: {e}")
         raise SystemExit(1)

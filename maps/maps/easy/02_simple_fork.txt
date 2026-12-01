@@ -2,10 +2,10 @@
 nb_drones: 4
 
 start_hub: start 0 0 [color=green]
-hub: junction 1 0 [color=white max_drones=2]
+hub: junction 1 0 [max_drones=2]
 hub: path_a 2 1 [color=blue]
 hub: path_b 2 -1 [color=blue]
-end_hub: goal 3 0 [color=red]
+end_hub: goal 3 0 [color=red zone=restricted]
 
 connection: start-junction [max_link_capacity=2]
 connection: junction-path_a
