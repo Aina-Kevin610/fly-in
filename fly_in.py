@@ -15,7 +15,9 @@ def main() -> None:
         graph = Graph(parsed_map)
         pcc = PathFinding(graph)
         pcc.resolve([x for x in graph.zone if x.name == "start"][0])
-        print([(x.name, x.dist) for x in graph.zone])
+        path = pcc.get_shortest_path([x for x in graph.zone if x.name == "goal"][0])
+        # print([(x.name, x.dist, x.prev.name) for x in graph.zone if x.prev != None])
+        print([x.name for x in path])
     except Exception as e:
         print(f"Error: {e}")
         raise SystemExit(1)

@@ -20,8 +20,6 @@ class Drone:
         """Initialize a Drone object."""
         self.x = 0
         self.y = 0
-        self.state: bool = False
-        self.path: list[str] = []
 
 
 class Zone:
