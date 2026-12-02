@@ -25,6 +25,7 @@ class PathFinding:
             print("Current:", current.name)
             print("Not visited:", [z.name for z in self.not_visited])
             print("neighbor:", [x.name for x in self.graph[current]])
+            print("priority:", current.priority)
             print("prev:", current.prev.name, "\n") if current.prev != None else print("None")
             self.visited.append(current)
             self.not_visited.remove(current)
@@ -47,4 +48,3 @@ class PathFinding:
                 self.not_visited,
                 key=lambda z: (z.dist, z.priority)
             )
-        

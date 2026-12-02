@@ -10,7 +10,9 @@ class Parser:
     """Parse and validate a Fly-in map file."""
 
     VALID_ZONE_TYPES = {"normal", "blocked", "restricted", "priority"}
-    VALID_COLORS = {"red", "blue", "green", "white", "black"}
+    VALID_COLORS = {"red", "blue", "green", "white", "black", "yellow",
+                    "purple", "brown", "orange", "maroon", "gold", "darkred",
+                    "violet", "crimson", "rainbow"}
     ZONE_METADATA_KEYS = {"zone", "color", "max_drones"}
     CONNECTION_METADATA_KEYS = {"max_link_capacity"}
 
