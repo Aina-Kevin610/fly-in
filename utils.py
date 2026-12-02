@@ -16,8 +16,9 @@ class GraphError(Exception):
 class Drone:
     """class for one drone"""
 
-    def __init__(self) -> None:
+    def __init__(self, id) -> None:
         """Initialize a Drone object."""
+        self.id = id if id else 0
         self.x = 0
         self.y = 0
 
@@ -30,7 +31,7 @@ class Zone:
                  ) -> None:
         """Initialize a Zone object
 
-        Args:j
+        Args:
             name (str): name of the zone
             positions (tuple[int, int]): top-left and bottom-right
                 coordinates of the zone
@@ -70,8 +71,8 @@ class Graph:
         Args:
             parsed_map: a parsed map
         """
-        self.drone: list[Drone] = [Drone() for _ in
-                                   range(int(parsed_map["nb_drones"]))]
+        self.drone: list[Drone] = [Drone(id=i) for _, i in
+                                   enumerate(range(int(parsed_map["nb_drones"])))]
         self.zone: list[Zone] = [Zone(
             zone["name"], (zone["x"], zone["y"]), zone["metadata"])
                                  for zone in parsed_map["hubs"]]

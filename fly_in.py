@@ -3,7 +3,7 @@ from parsing import Parser
 from utils import Graph
 from shortest_path import PathFinding
 from pprint import pprint
-
+from simulation import Simulation
 
 def main() -> None:
     print("=== FLY-IN ===")
@@ -13,11 +13,8 @@ def main() -> None:
         parser = Parser(file_to_parse)
         parsed_map = parser.parse()
         graph = Graph(parsed_map)
-        pcc = PathFinding(graph)
-        pcc.resolve([x for x in graph.zone if x.name == "start"][0])
-        path = pcc.get_shortest_path([x for x in graph.zone if x.name == "goal"][0])
-        # print([(x.name, x.dist, x.prev.name) for x in graph.zone if x.prev != None])
-        print([x.name for x in path])
+        simulation = Simulation(graph)
+        simulation.run()
     except Exception as e:
         print(f"Error: {e}")
         raise SystemExit(1)

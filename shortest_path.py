@@ -1,4 +1,4 @@
-from utils import Graph, Zone
+from utils import Graph, Zone, Drone
 from math import inf
 
 
@@ -8,25 +8,33 @@ class PathFinding:
         self.visited = []
         self.not_visited = [x for x in self.graph.keys()]
 
-
-    def get_shortest_path(self, end: Zone) -> list[Zone]:
+    def get_shortest_path(self) -> list[Zone]:
         path = []
-        current = end
-        path.append(end)
+        current = self.find_zone("goal")
+        path.append(current)
         while current.prev:
             path.append(current.prev)
             current = current.prev
         return reversed(path)
 
-    def resolve(self, start: Zone) -> None:
-        current = start
+    def find_zone(self, zone: str) -> Drone:
+        g = iter(self.graph)
+        for _ in range(len(self.graph)):
+            z = next(g)
+            if z.name.lower() == zone.lower():
+                return z
+        print("No start hub found")
+
+
+    def resolve(self) -> None:
+        current = self.find_zone("start")
         current.dist = 0
         while self.not_visited != []:
-            print("Current:", current.name)
-            print("Not visited:", [z.name for z in self.not_visited])
-            print("neighbor:", [x.name for x in self.graph[current]])
-            print("priority:", current.priority)
-            print("prev:", current.prev.name, "\n") if current.prev != None else print("None")
+            # print("Current:", current.name)
+            # print("Not visited:", [z.name for z in self.not_visited])
+            # print("neighbor:", [x.name for x in self.graph[current]])
+            # print("priority:", current.priority)
+            # print("prev:", current.prev.name, "\n") if current.prev != None else print(f"None\n")
             self.visited.append(current)
             self.not_visited.remove(current)
             for z in self.graph[current]:
