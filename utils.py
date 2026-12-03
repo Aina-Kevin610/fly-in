@@ -16,7 +16,7 @@ class GraphError(Exception):
 class Drone:
     """class for one drone"""
 
-    def __init__(self, id) -> None:
+    def __init__(self, id: int) -> None:
         """Initialize a Drone object."""
         self.id = id if id else 0
         self.x = 0
