@@ -16,7 +16,7 @@ class GraphError(Exception):
 class Drone:
     """class for one drone"""
 
-    def __init__(self, id) -> None:
+    def __init__(self, id: int = 0) -> None:
         """Initialize a Drone object."""
         self.id = id if id else 0
         self.x = 0
@@ -71,6 +71,7 @@ class Graph:
         Args:
             parsed_map: a parsed map
         """
+        self.parsed_map = parsed_map
         self.drone: list[Drone] = [Drone(id=i) for _, i in
                                    enumerate(range(int(parsed_map["nb_drones"])))]
         self.zone: list[Zone] = [Zone(
@@ -112,8 +113,9 @@ class Graph:
                         neighbors.remove(hub)
                 adjacency_list.pop(hub, None)
 
-        start_zone = zone_by_name.get("start")
-        goal_zone = zone_by_name.get("goal")
+        start_zone = zone_by_name.get(self.parsed_map["start"])
+        goal_zone = zone_by_name.get(self.parsed_map["end"])
+
         if start_zone is None or goal_zone is None:
             raise GraphError("Inaccessible mandatory zone")
         if not adjacency_list.get(start_zone) or not adjacency_list.get(goal_zone):

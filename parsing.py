@@ -1,3 +1,4 @@
+
 import re
 from typing import Any
 
@@ -10,43 +11,53 @@ class Parser:
     """Parse and validate a Fly-in map file."""
 
     VALID_ZONE_TYPES = {"normal", "blocked", "restricted", "priority"}
-    VALID_COLORS = {"red", "blue", "green", "white", "black", "yellow",
-                    "purple", "brown", "orange", "maroon", "gold", "darkred",
-                    "violet", "crimson", "rainbow"}
+    VALID_COLORS = {
+        "red", "blue", "green", "white", "black", "yellow",
+        "purple", "brown", "orange", "maroon", "gold", "darkred",
+        "violet", "crimson", "rainbow"
+    }
+    DEFAULT_COLOR = "white"
     ZONE_METADATA_KEYS = {"zone", "color", "max_drones"}
     CONNECTION_METADATA_KEYS = {"max_link_capacity"}
 
-    def __init__(self, filename: str) -> None:
-        """constructor
+    HUB_PATTERN = re.compile(
+        r"^(hub|start_hub|end_hub):\s*([^\s-]+)\s+(-?\d+)\s+(-?\d+)"
+        r"(?:\s*\[(.*?)\])?$",
+        re.IGNORECASE,
+    )
 
-        Args:
-            filename (str): name of the map file to parse
-        """
+    CONNECTION_PATTERN = re.compile(
+        r"^connection:\s*([^\s-]+)-([^\s-]+)(?:\s*\[(.*?)\])?$",
+        re.IGNORECASE,
+    )
+
+    def __init__(self, filename: str) -> None:
+        """Initialize the parser."""
         self.filename = filename
         self.lines = self._read_file()
         self.cleaned_lines = self._remove_comments()
         self.parsed: dict[str, Any] = {}
 
     def _read_file(self) -> list[str]:
-        """Read the map file line by line.
+        """Read the map file line by line."""
+        try:
+            with open(self.filename, "r", encoding="utf-8") as file:
+                return file.read().splitlines()
+        except OSError as error:
+            raise ParseError(
+                f"Cannot read map file '{self.filename}': {error}"
+            ) from error
 
-        Returns:
-            list[str]: The lines of the file.
-        """
-        with open(self.filename, "r") as file:
-            return file.read().splitlines()
+    def _remove_comments(self) -> list[tuple[int, str]]:
+        """Remove comments while preserving original line numbers."""
+        cleaned: list[tuple[int, str]] = []
 
-    def _remove_comments(self) -> list[str]:
-        """Remove comments starting with '#', keeping the remaining lines.
+        for line_number, line in enumerate(self.lines, start=1):
+            without_comment = line.split("#", 1)[0].strip()
 
-        Returns:
-            list[str]: The lines without comments.
-        """
-        cleaned: list[str] = []
-        for line in self.lines:
-            without_comment = re.sub(r"\s*#.*$", "", line)
-            if without_comment.strip():
-                cleaned.append(without_comment.strip())
+            if without_comment:
+                cleaned.append((line_number, without_comment))
+
         return cleaned
 
     def parse_metadata(
@@ -54,136 +65,132 @@ class Parser:
         metadata_block: str,
         allowed_keys: set[str],
         context: str,
+        line_number: int,
     ) -> dict[str, str | int]:
-        """Parse a metadata block like [zone=normal color=red max_drones=2].
-
-        Args:
-            metadata_block (str): The metadata block to parse.
-            allowed_keys (set[str]): The set of allowed metadata keys.
-            context (str): The context for error messages.
-
-        Returns:
-            dict[str, str | int]: The parsed metadata as a dictionary.
-        """
-        if not metadata_block.strip():
-            return {}
-
+        """Parse and validate a metadata block."""
         metadata: dict[str, str | int] = {}
+
         for item in metadata_block.split():
             if "=" not in item:
-                raise ParseError(f"{context} metadata is invalid: '{item}'")
+                raise ParseError(
+                    f"Line {line_number}: invalid {context} metadata: '{item}'"
+                )
+
             key, value = item.split("=", 1)
             key_name = key.lower()
+
+            if not key_name or not value:
+                raise ParseError(
+                    f"Line {line_number}: invalid {context} metadata: '{item}'"
+                )
+
             if key_name not in allowed_keys:
                 raise ParseError(
-                    f"{context} metadata key is invalid: '{key_name}'")
+                    f"Line {line_number}: invalid metadata key '{key_name}'"
+                )
+
             if key_name in metadata:
                 raise ParseError(
-                    f"{context} metadata key is duplicated: '{key_name}'")
+                    f"Line {line_number}: duplicated metadata key '{key_name}'"
+                )
+
             if key_name == "zone":
                 zone_type = value.lower()
+
                 if zone_type not in self.VALID_ZONE_TYPES:
                     raise ParseError(
-                        f"{context} zone type is invalid: '{value}'"
+                        f"Line {line_number}: invalid zone type '{value}'"
                     )
+
                 metadata[key_name] = zone_type
+
             elif key_name in {"max_drones", "max_link_capacity"}:
                 if not re.fullmatch(r"\d+", value):
                     raise ParseError(
-                        f"{context} capacity "
-                        f"must be a positive integer: '{value}'"
+                        f"Line {line_number}: {key_name} "
+                        f"must be a positive integer"
                     )
+
                 capacity = int(value)
+
                 if capacity <= 0:
                     raise ParseError(
-                        f"{context} capacity must "
-                        f"be strictly positive: '{value}'"
+                        f"Line {line_number}: {key_name} "
+                        f"must be strictly positive"
                     )
+
                 metadata[key_name] = capacity
-            else:
+
+            elif key_name == "color":
                 color = value.lower()
+
                 if color not in self.VALID_COLORS:
                     raise ParseError(
-                        f"{context} color must be one of "
-                        f"{', '.join(sorted(self.VALID_COLORS))}: '{value}'"
+                        f"Line {line_number}: invalid color '{value}'"
                     )
+
                 metadata[key_name] = color
+
         return metadata
 
-    def _parse_hub_line(self, line: str, line_number: int) -> dict[str, Any]:
-        """Parse a zone definition line.
+    def _parse_hub_line(
+        self,
+        line: str,
+        line_number: int,
+    ) -> dict[str, Any]:
+        """Parse a zone definition line."""
+        match = self.HUB_PATTERN.fullmatch(line)
 
-        Args:
-            line (str): The line to parse.
-            line_number (int): The line number in the file.
-
-        Returns:
-            dict[str, Any]: The parsed hub information.
-        """
-        pattern = re.compile(
-            r"^\s*(hub|start_hub|end_hub)\s*:\s*([^\s-]+)\s+(-?\d+)\s+(-?\d+)"
-            r"(?:\s*\[(.*)\])?\s*$",
-            re.IGNORECASE,
-        )
-        match = pattern.fullmatch(line)
         if match is None:
-            raise ParseError(f"Line {line_number}: invalid hub declaration")
+            raise ParseError(
+                f"Line {line_number}: invalid hub declaration"
+            )
 
         kind, name, x_text, y_text, metadata_block = match.groups()
+
         kind = kind.lower()
-        x_value = int(x_text)
-        y_value = int(y_text)
 
         metadata = self.parse_metadata(
             metadata_block or "",
             self.ZONE_METADATA_KEYS,
-            f"{kind} '{name}'",
+            f"hub '{name}'",
+            line_number,
         )
 
         clean_metadata: dict[str, str | int] = {
             "zone": metadata.get("zone", "normal"),
-            "color": metadata.get("color", "white"),
+            "color": metadata.get("color", self.DEFAULT_COLOR),
             "max_drones": metadata.get("max_drones", 1),
         }
-
-        if kind in {"start_hub", "end_hub"}:
-            clean_metadata["max_drones"] = 1
 
         return {
             "type": kind,
             "name": name,
-            "x": x_value,
-            "y": y_value,
+            "x": int(x_text),
+            "y": int(y_text),
             "metadata": clean_metadata,
         }
 
     def _parse_connection_line(
-            self, line: str, line_number: int
-            ) -> dict[str, Any]:
-        """Parse a connection definition line.
+        self,
+        line: str,
+        line_number: int,
+    ) -> dict[str, Any]:
+        """Parse a connection definition line."""
+        match = self.CONNECTION_PATTERN.fullmatch(line)
 
-        Args:
-            line (str): The line to parse.
-            line_number (int): The line number in the file.
-
-        Returns:
-            dict[str, Any]: The parsed connection information.
-        """
-        pattern = re.compile(
-            r"^\s*connection\s*:\s*([^\s-]+)-([^\s-]+)"
-            r"(?:\s*\[(.*)\])?\s*$",
-            re.IGNORECASE,
-        )
-        match = pattern.fullmatch(line)
         if match is None:
             raise ParseError(
-                f"Line {line_number}: invalid connection declaration")
+                f"Line {line_number}: invalid connection declaration"
+            )
 
         left_name, right_name, metadata_block = match.groups()
+
         metadata = self.parse_metadata(
             metadata_block or "",
             self.CONNECTION_METADATA_KEYS,
             f"connection '{left_name}-{right_name}'",
+            line_number,
         )
 
         return {
@@ -193,92 +200,121 @@ class Parser:
         }
 
     def parse(self) -> dict[str, Any]:
-        """Parse and validate the entire map file.
-
-        Returns:
-            dict[str, Any]: The parsed map information.
-        """
+        """Parse and validate the entire map file."""
         if not self.cleaned_lines:
             raise ParseError("Empty map file")
 
-        first_line = self.cleaned_lines[0]
+        first_line_number, first_line = self.cleaned_lines[0]
+
         first_match = re.fullmatch(
-            r"\s*nb_drones\s*:\s*(\d+)\s*", first_line, re.IGNORECASE)
+            r"nb_drones:\s*(\d+)",
+            first_line,
+            re.IGNORECASE,
+        )
+
         if first_match is None:
-            raise ParseError("Line 1: invalid nb_drones declaration")
+            raise ParseError(
+                f"Line {first_line_number}: invalid nb_drones declaration"
+            )
+
         nb_drones = int(first_match.group(1))
+
         if nb_drones <= 0:
             raise ParseError(
-                "Line 1: the number of drones must be a positive integer")
+                f"Line {first_line_number}: "
+                "the number of drones must be positive"
+            )
 
         hubs: list[dict[str, Any]] = []
         connections: list[dict[str, Any]] = []
+
         seen_hub_names: set[str] = set()
         seen_connections: set[tuple[str, str]] = set()
-        for line_number, line in enumerate(self.cleaned_lines[1:], start=2):
-            if re.match(
-                    r"\s*(hub|start_hub|end_hub)\s*:\s*", line, re.IGNORECASE):
+
+        start_name: str | None = None
+        end_name: str | None = None
+
+        for line_number, line in self.cleaned_lines[1:]:
+            if re.match(r"^(hub|start_hub|end_hub):", line, re.IGNORECASE):
                 parsed_hub = self._parse_hub_line(line, line_number)
                 hub_name = parsed_hub["name"]
+                hub_type = parsed_hub["type"]
+
                 if hub_name in seen_hub_names:
-                    raise ParseError(f"Line {line_number}: "
-                                     f"duplicate hub name '{hub_name}'")
+                    raise ParseError(
+                        f"Line {line_number}: "
+                        f"duplicate hub name '{hub_name}'"
+                    )
+
+                if hub_type == "start_hub":
+                    if start_name is not None:
+                        raise ParseError(
+                            f"Line {line_number}: "
+                            "there must be exactly one start_hub"
+                        )
+                    start_name = hub_name
+
+                elif hub_type == "end_hub":
+                    if end_name is not None:
+                        raise ParseError(
+                            f"Line {line_number}: "
+                            "there must be exactly one end_hub"
+                        )
+                    end_name = hub_name
+
                 seen_hub_names.add(hub_name)
                 hubs.append(parsed_hub)
                 continue
 
-            if re.match(r"\s*connection\s*:", line, re.IGNORECASE):
+            if re.match(r"^connection:", line, re.IGNORECASE):
                 parsed_connection = self._parse_connection_line(
-                    line, line_number)
-                start_name = parsed_connection["start"]
-                end_name = parsed_connection["end"]
-                if start_name == end_name:
+                    line,
+                    line_number,
+                )
+
+                start = parsed_connection["start"]
+                end = parsed_connection["end"]
+
+                if start == end:
                     raise ParseError(
-                        f"Line {line_number}:"
-                        f" a connection cannot link a hub to itself"
+                        f"Line {line_number}: "
+                        "a connection cannot link a hub to itself"
                     )
-                normalized = tuple(sorted((start_name, end_name)))
+
+                if start not in seen_hub_names or end not in seen_hub_names:
+                    raise ParseError(
+                        f"Line {line_number}: connection '{start}-{end}' "
+                        "references a hub that has not been declared yet"
+                    )
+
+                normalized = tuple(sorted((start, end)))
+
                 if normalized in seen_connections:
                     raise ParseError(
                         f"Line {line_number}: duplicate connection "
-                        f"'{start_name}-{end_name}'"
+                        f"'{start}-{end}'"
                     )
+
                 seen_connections.add(normalized)
                 connections.append(parsed_connection)
                 continue
-            raise ParseError(f"Line {line_number}: unknown instruction type")
 
-        if not any(hub["type"] == "start_hub" for hub in hubs):
+            raise ParseError(
+                f"Line {line_number}: unknown instruction type"
+            )
+
+        if start_name is None:
             raise ParseError("A start_hub is required")
-        if not any(hub["type"] == "end_hub" for hub in hubs):
-            raise ParseError("An end_hub is required")
-        if sum(1 for hub in hubs if hub["type"] == "start_hub") != 1:
-            raise ParseError("There must be exactly one start_hub")
-        if sum(1 for hub in hubs if hub["type"] == "end_hub") != 1:
-            raise ParseError("There must be exactly one end_hub")
 
-        hub_by_name = {hub["name"]: hub for hub in hubs}
-        for connection in connections:
-            if connection["start"] not in hub_by_name:
-                raise ParseError(
-                    f"Connection '{connection['start']}-{connection['end']}"
-                    f"' uses an unknown hub name"
-                )
-            if connection["end"] not in hub_by_name:
-                raise ParseError(
-                    f"Connection '{connection['start']}-{connection['end']}"
-                    f"' uses an unknown hub name"
-                )
+        if end_name is None:
+            raise ParseError("An end_hub is required")
 
         self.parsed = {
             "nb_drones": nb_drones,
             "hubs": hubs,
             "connections": connections,
-            "start": next(hub["name"]
-                          for hub in hubs
-                          if hub["type"] == "start_hub"),
-            "end": next(hub["name"]
-                        for hub in hubs
-                        if hub["type"] == "end_hub"),
+            "start": start_name,
+            "end": end_name,
         }
+
         return self.parsed

@@ -1,0 +1,6 @@
+[0;32minstalling all dependencies...[0m
+venv/bin/python3 fly_in.py maps/maps/challenger/01_the_impossible_dream.txt
+=== FLY-IN ===
+maps/maps/challenger/01_the_impossible_dream.txt
+19 start -> gate_hell1 -> maze_trap_a1 -> maze_trap_a2 -> micro_gate1 -> overflow_hell1 -> conv_restricted1 -> conv_restricted2 -> conv_restricted3 -> final_merge -> final_torture1 -> final_torture2 -> final_torture3 -> final_torture4 -> final_torture5 -> impossible_goal
+19 start -> gate_hell1 -> maze_trap_a1 -> maze_trap_a2 -> micro_gate1 -> overflow_hell4 -> conv_restricted7 -> conv_restricted8 -> conv_restricted9 -> final_merge -> final_torture1 -> final_torture2 -> final_torture3 -> final_torture4 -> final_torture5 -> impossible_goal

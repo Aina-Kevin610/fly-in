@@ -5,6 +5,8 @@ from math import inf
 class PathFinding:
     def __init__(self, graph: Graph):
         self.graph = graph.representation()
+        self.start_name = graph.parsed_map["start"]
+        self.end_name = graph.parsed_map["end"]
         self.visited: list[tuple[Zone, int]] = []
         self.not_visited: list[tuple[Zone, int]] = [
             (z, r) for z in self.graph.keys() for r in (0, 1)
@@ -19,7 +21,7 @@ class PathFinding:
         return list(reversed(path))
 
     def get_paths(self) -> list[tuple[int, list[Zone]]]:
-        goal = self.find_zone("goal")
+        goal = self.find_zone(self.end_name)
         return [
             (goal.dist[r], self.get_path((goal, r)))
             for r in (0, 1)
@@ -42,7 +44,7 @@ class PathFinding:
             z.dist[1], z.prev[1] = new_dist, origin
 
     def resolve(self) -> None:
-        start = self.find_zone("start")
+        start = self.find_zone(self.start_name)
         start.dist[0] = 0
         current = (start, 0)
         while self.not_visited:
