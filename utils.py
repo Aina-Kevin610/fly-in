@@ -45,8 +45,8 @@ class Zone:
         self.type = metadata["zone"]
         self.priority = 0 if self.type == "priority" else 1
         self.max_drones = metadata["max_drones"]
-        self.dist = inf
-        self.prev = None
+        self.dist = [inf, inf]
+        self.prev: list[tuple["Zone", int] | None] = [None, None]
 
 
 class Connection:

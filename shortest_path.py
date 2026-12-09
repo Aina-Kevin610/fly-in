@@ -1,58 +1,65 @@
-from utils import Graph, Zone, Drone
+from utils import Graph, Zone
 from math import inf
 
 
 class PathFinding:
     def __init__(self, graph: Graph):
         self.graph = graph.representation()
-        self.visited = []
-        self.not_visited = [x for x in self.graph.keys()]
+        self.visited: list[tuple[Zone, int]] = []
+        self.not_visited: list[tuple[Zone, int]] = [
+            (z, r) for z in self.graph.keys() for r in (0, 1)
+        ]
 
-    def get_shortest_path(self) -> list[Zone]:
+    def get_path(self, state: tuple[Zone, int] | None) -> list[Zone]:
         path = []
-        current = self.find_zone("goal")
-        path.append(current)
-        while current.prev:
-            path.append(current.prev)
-            current = current.prev
-        return reversed(path)
+        while state:
+            zone, rank = state
+            path.append(zone)
+            state = zone.prev[rank]
+        return list(reversed(path))
 
-    def find_zone(self, zone: str) -> Drone:
-        g = iter(self.graph)
-        for _ in range(len(self.graph)):
-            z = next(g)
+    def get_paths(self) -> list[tuple[int, list[Zone]]]:
+        goal = self.find_zone("goal")
+        return [
+            (goal.dist[r], self.get_path((goal, r)))
+            for r in (0, 1)
+            if goal.dist[r] != inf
+        ]
+
+    def find_zone(self, zone: str) -> Zone | None:
+        for z in self.graph:
             if z.name.lower() == zone.lower():
                 return z
-        print("No start hub found")
+        print(f"No {zone} hub found")
+        return None
 
+    def relax(self, z: Zone, new_dist: int,
+              origin: tuple[Zone, int]) -> None:
+        if new_dist < z.dist[0]:
+            z.dist[1], z.prev[1] = z.dist[0], z.prev[0]
+            z.dist[0], z.prev[0] = new_dist, origin
+        elif z.dist[0] <= new_dist < z.dist[1]:
+            z.dist[1], z.prev[1] = new_dist, origin
 
     def resolve(self) -> None:
-        current = self.find_zone("start")
-        current.dist = 0
-        while self.not_visited != []:
-            # print("Current:", current.name)
-            # print("Not visited:", [z.name for z in self.not_visited])
-            # print("neighbor:", [x.name for x in self.graph[current]])
-            # print("priority:", current.priority)
-            # print("prev:", current.prev.name, "\n") if current.prev != None else print(f"None\n")
+        start = self.find_zone("start")
+        start.dist[0] = 0
+        current = (start, 0)
+        while self.not_visited:
+            zone, rank = current
             self.visited.append(current)
             self.not_visited.remove(current)
-            for z in self.graph[current]:
-                if z in self.visited:
+            path = self.get_path(current)
+            for z in self.graph[zone]:
+                if z in path:
                     continue
-                z.prev = current
                 s = 2 if z.type == "restricted" else 1
-                new_dist = s + current.dist
-                if z.dist == inf:
-                    if z.type == "restricted":
-                        z.dist = new_dist
-                    else:
-                        z.dist = new_dist
-                else:
-                    if new_dist < z.dist:
-                        z.dist = new_dist
-            if self.not_visited:
-                current = min(
+                self.relax(z, s + zone.dist[rank], current)
+            if not self.not_visited:
+                break
+            current = min(
                 self.not_visited,
-                key=lambda z: (z.dist, z.priority)
+                key=lambda st: (st[0].dist[st[1]], st[0].priority)
             )
+            if current[0].dist[current[1]] == inf:
+                break

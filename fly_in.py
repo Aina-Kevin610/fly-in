@@ -13,8 +13,10 @@ def main() -> None:
         parser = Parser(file_to_parse)
         parsed_map = parser.parse()
         graph = Graph(parsed_map)
-        simulation = Simulation(graph)
-        simulation.run()
+        finder = PathFinding(graph)
+        finder.resolve()
+        for dist, path in finder.get_paths():
+            print(dist, " -> ".join(z.name for z in path))
     except Exception as e:
         print(f"Error: {e}")
         raise SystemExit(1)
