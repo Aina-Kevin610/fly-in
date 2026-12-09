@@ -72,8 +72,9 @@ class Graph:
             parsed_map: a parsed map
         """
         self.parsed_map = parsed_map
-        self.drone: list[Drone] = [Drone(id=i) for _, i in
-                                   enumerate(range(int(parsed_map["nb_drones"])))]
+        self.drone: list[Drone] = [
+            Drone(id=i) for i in range(int(parsed_map["nb_drones"]))
+        ]
         self.zone: list[Zone] = [Zone(
             zone["name"], (zone["x"], zone["y"]), zone["metadata"])
                                  for zone in parsed_map["hubs"]]
@@ -90,7 +91,9 @@ class Graph:
                                  representation of the graph
         """
         adjacency_list: dict[Zone, list[Zone]] = {}
-        zone_by_name: dict[str, Zone] = {zone.name: zone for zone in self.zone}
+        zone_by_name: dict[str, Zone] = {
+            zone.name: zone for zone in self.zone
+        }
 
         for connection in self.connections:
             start_zone = zone_by_name.get(connection.start)
@@ -118,6 +121,9 @@ class Graph:
 
         if start_zone is None or goal_zone is None:
             raise GraphError("Inaccessible mandatory zone")
-        if not adjacency_list.get(start_zone) or not adjacency_list.get(goal_zone):
+        if (
+            not adjacency_list.get(start_zone)
+            or not adjacency_list.get(goal_zone)
+        ):
             raise GraphError("Inaccessible mandatory zone")
         return adjacency_list

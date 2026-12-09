@@ -1,4 +1,4 @@
-from utils import Graph, Zone
+from utils import Graph, GraphError, Zone
 from math import inf
 
 
@@ -23,19 +23,18 @@ class PathFinding:
     def get_paths(self) -> list[tuple[int, list[Zone]]]:
         goal = self.find_zone(self.end_name)
         return [
-            (goal.dist[r], self.get_path((goal, r)))
+            (int(goal.dist[r]), self.get_path((goal, r)))
             for r in (0, 1)
             if goal.dist[r] != inf
         ]
 
-    def find_zone(self, zone: str) -> Zone | None:
+    def find_zone(self, zone: str) -> Zone:
         for z in self.graph:
             if z.name.lower() == zone.lower():
                 return z
-        print(f"No {zone} hub found")
-        return None
+        raise GraphError(f"No {zone} hub found")
 
-    def relax(self, z: Zone, new_dist: int,
+    def relax(self, z: Zone, new_dist: float,
               origin: tuple[Zone, int]) -> None:
         if new_dist < z.dist[0]:
             z.dist[1], z.prev[1] = z.dist[0], z.prev[0]

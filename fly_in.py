@@ -1,9 +1,8 @@
 import sys
 from parsing import Parser
 from utils import Graph
-from shortest_path import PathFinding
-from pprint import pprint
 from simulation import Simulation
+
 
 def main() -> None:
     print("=== FLY-IN ===")

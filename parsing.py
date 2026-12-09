@@ -11,11 +11,6 @@ class Parser:
     """Parse and validate a Fly-in map file."""
 
     VALID_ZONE_TYPES = {"normal", "blocked", "restricted", "priority"}
-    VALID_COLORS = {
-        "red", "blue", "green", "white", "black", "yellow",
-        "purple", "brown", "orange", "maroon", "gold", "darkred",
-        "violet", "crimson", "rainbow"
-    }
     DEFAULT_COLOR = "white"
     ZONE_METADATA_KEYS = {"zone", "color", "max_drones"}
     CONNECTION_METADATA_KEYS = {"max_link_capacity"}
@@ -122,14 +117,7 @@ class Parser:
                 metadata[key_name] = capacity
 
             elif key_name == "color":
-                color = value.lower()
-
-                if color not in self.VALID_COLORS:
-                    raise ParseError(
-                        f"Line {line_number}: invalid color '{value}'"
-                    )
-
-                metadata[key_name] = color
+                metadata[key_name] = value.lower()
 
         return metadata
 
