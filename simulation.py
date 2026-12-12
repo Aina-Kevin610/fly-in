@@ -291,13 +291,14 @@ class Simulation:
         self._turn_data.append(self.get_turn_state())
         return movements
 
-    def run(self) -> int:
+    def run(self, capacity_info: bool = False) -> int:
         """Run and print the simulation, returning the number of turns."""
         while not self.finished:
             movements = self.advance_turn()
             movements.sort(key=lambda movement: movement[0])
             print(" ".join(text for _, text in movements))
-            self.live()
+            if capacity_info:
+                self.live()
         print(f"Turns: {self.turn}")
         return self.turn
 

@@ -4,7 +4,7 @@ RED    := \033[0;31m
 MAPS	?= maps/maps/easy/01_linear_path.txt
 
 run: install
-	venv/bin/python3 fly_in.py $(MAPS)
+	venv/bin/python3 fly_in.py $(MAPS) --capacity-info
 
 debug: install
 	venv/bin/python3 -m pdb fly_in.py $(MAPS)

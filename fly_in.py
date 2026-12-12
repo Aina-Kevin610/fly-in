@@ -1,5 +1,4 @@
 import argparse
-from pprint import pprint
 
 from parsing import Parser
 from utils import Graph
@@ -21,6 +20,11 @@ def main() -> None:
         action="store_true",
         help="run the simulation in the terminal without Pygame",
     )
+    argument_parser.add_argument(
+        "--capacity-info",
+        action="store_true",
+        help="show zone and connection capacity usage each turn",
+    )
 
     arguments = argument_parser.parse_args()
 
@@ -32,13 +36,16 @@ def main() -> None:
         parsed_map = parser.parse()
         graph = Graph(parsed_map)
         simulation = Simulation(graph)
-        print(arguments.text)
         if arguments.text:
-            simulation.run()
+            simulation.run(capacity_info=arguments.capacity_info)
         else:
             from render import PygameRenderer
 
-            PygameRenderer(graph, simulation).run()
+            PygameRenderer(
+                graph,
+                simulation,
+                capacity_info=arguments.capacity_info,
+            ).run()
     except (Exception, KeyboardInterrupt) as e:
         print(f"Error: {e}")
         raise SystemExit(1)
