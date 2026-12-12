@@ -1,5 +1,5 @@
 import argparse
-
+from render import PygameRenderer
 from parsing import Parser
 from utils import Graph
 from simulation import Simulation
@@ -15,16 +15,9 @@ def main() -> None:
         default="maps/maps/easy/01_linear_path.txt",
         help="map file to simulate",
     )
-    argument_parser.add_argument(
-        "--text",
-        action="store_true",
-        help="run the simulation in the terminal without Pygame",
-    )
-    argument_parser.add_argument(
-        "--capacity-info",
-        action="store_true",
-        help="show zone and connection capacity usage each turn",
-    )
+    # argument_parser.add_argument(
+    #     "--"
+    # )
 
     arguments = argument_parser.parse_args()
 
@@ -36,16 +29,11 @@ def main() -> None:
         parsed_map = parser.parse()
         graph = Graph(parsed_map)
         simulation = Simulation(graph)
-        if arguments.text:
-            simulation.run(capacity_info=arguments.capacity_info)
-        else:
-            from render import PygameRenderer
-
-            PygameRenderer(
-                graph,
-                simulation,
-                capacity_info=arguments.capacity_info,
-            ).run()
+        simulation.run()
+        PygameRenderer(
+            graph,
+            simulation,
+        ).run()
     except (Exception, KeyboardInterrupt) as e:
         print(f"Error: {e}")
         raise SystemExit(1)

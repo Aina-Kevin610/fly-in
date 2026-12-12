@@ -4,86 +4,128 @@
 
 ## Description
 
-Fly-in est un programme de routage de drones dans un réseau de zones reliées par des connexions. Il lit un fichier de carte, calcule jusqu'à deux itinéraires à faible coût entre la zone de départ et la zone d'arrivée, puis simule les déplacements tout en respectant les capacités des zones et des connexions.
+Fly-in is a drone-routing program that operates on a network of zones connected by links. It reads a map, searches for up to two paths between the start zone and the end zone, and plans drone movements while respecting zone and connection capacities.
 
-Le projet propose une exécution en terminal, sans interface graphique, ainsi qu'une visualisation animée avec Pygame. Il prend notamment en charge les zones normales, prioritaires, bloquées et restreintes, les limites de capacité et plusieurs drones circulant simultanément.
+The project supports normal, priority, restricted, and blocked zones. It provides an animated Pygame visualization and also prints movements and the total number of turns in the terminal.
 
 ## Instructions
 
-**Prérequis :** Python 3.10 ou une version ultérieure, ainsi qu'un environnement graphique disponible pour la visualisation Pygame.
+**Requirements:** Python 3.10 or later, Pygame, and a graphical environment.
 
-Depuis la racine du dépôt, installer les dépendances et lancer une carte :
+From the repository root:
 
 ```sh
 make install
 make run MAPS=maps/maps/easy/01_linear_path.txt
-make lint
 ```
 
-`MAPS` peut recevoir le chemin de toute carte prise en charge. Sans cette variable, `make run` utilise `maps/maps/easy/01_linear_path.txt`. `make lint` lance les vérifications Flake8 et mypy configurées par le projet.
+`MAPS` can point to any map in the repository. Without this variable, `make run` uses `maps/maps/easy/01_linear_path.txt`.
 
-Pour lancer directement la visualisation Pygame :
+Launch a map directly:
 
 ```sh
 venv/bin/python3 fly_in.py maps/maps/easy/01_linear_path.txt
 ```
 
-Pour exécuter la simulation en terminal, sans ouvrir de fenêtre :
+Without an argument, the program uses the default linear map:
 
 ```sh
-venv/bin/python3 fly_in.py --text maps/maps/easy/01_linear_path.txt
+venv/bin/python3 fly_in.py
 ```
 
-Pour déboguer une carte avec `pdb` :
+Check Python type annotations:
 
 ```sh
-make debug MAPS=maps/maps/easy/01_linear_path.txt
+venv/bin/mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 ```
 
-Dans la fenêtre Pygame :
+In the Pygame window:
 
-- `Espace` ou `P` : mettre en pause ou reprendre.
-- `R` : recharger la carte et recommencer la simulation.
-- `Echap`, `Q` ou le bouton `Quit` : quitter.
-- Le bouton `Pause/Resume` peut également contrôler l'exécution.
+- `Space` or `P`: pause or resume the simulation.
+- `R`: reload the map and restart.
+- `Escape`, `Q`, or the `Quit` button: exit.
+- The `Pause/Resume`, `Reload`, and `Quit` buttons are also available with the mouse.
 
-Le résultat affiche le nombre total de tours une fois tous les drones arrivés.
+The simulation ends when every drone has reached the `end_hub` zone.
 
-## Explication de l'algorithme
+## Input format
 
-### Recherche de chemin
+A map must begin with the number of drones:
 
-Fly-in utilise une relaxation de type Dijkstra sur des états `(zone, rang)`. Deux étiquettes de distance sont conservées pour chaque zone afin de retenir jusqu'à deux chemins candidats sans boucle. Le coût d'entrée est de deux tours pour une zone restreinte et d'un tour pour les autres zones accessibles. Les zones prioritaires améliorent le départage à coût égal.
+```text
+nb_drones: 2
+```
 
-Lorsqu'il existe plusieurs chemins, les zones sont explorées selon leur distance puis leur priorité. La recherche conserve les choix de poids le plus faible tout en évitant de revisiter une zone déjà présente dans le chemin courant.
+Zones use one of the following prefixes:
 
-### Affectation et planification
+```text
+start_hub: start 0 0 [zone=normal color=green max_drones=1]
+hub: waypoint 1 0 [zone=normal color=blue max_drones=1]
+end_hub: goal 2 0 [zone=normal color=red max_drones=1]
+```
 
-Les drones sont répartis sur les chemins candidats en tenant compte du coût estimé du trajet et de la charge déjà affectée à chaque route. À chaque tour, le simulateur :
+Available metadata:
 
-1. fait progresser les drones déjà en transit vers une zone restreinte ;
-2. applique les capacités des connexions ;
-3. libère les zones de départ lorsqu'un drone les quitte ;
-4. réserve la capacité des zones de destination, avant même l'arrivée effective ;
-5. empêche un drone nouvellement arrivé de repartir durant le même tour.
+- `zone=normal`, `zone=priority`, `zone=restricted`, or `zone=blocked`.
+- `color=<color name>` for Pygame visualization.
+- `max_drones=<positive integer>` for zone capacity. The default is `1`.
 
-Les zones de départ et d'arrivée ont une capacité illimitée. Un départ peut être annulé si sa destination ou sa connexion n'est plus disponible. L'affectation et l'ordonnancement sont des heuristiques locales efficaces, mais ils ne garantissent pas un optimum global pour toutes les cartes arbitraires.
+Connections use:
 
-## Représentation visuelle
+```text
+connection: start-waypoint [max_link_capacity=1]
+```
 
-La fenêtre Pygame affiche une carte redimensionnable sur un arrière-plan gris. Les zones sont représentées par des cercles colorés avec leur nom, les liens par des lignes et leur capacité au milieu du segment. Chaque drone est un cercle numéroté animé dont la couleur permet de distinguer les unités.
+`max_link_capacity` must be a positive integer. The default is `1`. Comments beginning with `#` are ignored.
 
-Le panneau supérieur indique le tour courant et le nombre de drones livrés sur le nombre total. Les mouvements sont interpolés entre leurs positions afin de rendre les déplacements plus faciles à suivre. Lorsqu'un drone traverse une zone restreinte, son repère est placé au milieu de la connexion pendant le transit puis arrivé sur la zone à l'ouverture du tour suivant.
+There must be exactly one `start_hub` and one `end_hub`. A connection cannot reference an undeclared zone or connect a zone to itself.
 
-En mode terminal, une ligne correspond à un tour et les déplacements utilisent une notation lisible : `D<ID>-<zone>` pour une arrivée normale, `D<ID>-<source>-<destination>` pour un transit vers une zone restreinte. Les couleurs du terminal reprennent celles définies dans la carte lorsque celui-ci les prend en charge.
+## Algorithm explanation
 
-Ces représentations donnent un retour immédiat sur les mouvements, les files d'attente, les capacités et le flux global des drones, alors que le mode texte permet les scripts, les tests et les environnements sans interface graphique.
+### Path finding
 
-## Exemple d'entrée et de sortie attendue
+The search uses Dijkstra-like relaxation over `(zone, rank)` states. Two ranks can be retained per zone, allowing up to two candidate paths.
 
-### Entrée
+The movement cost for entering a zone is:
 
-La carte linéaire `maps/maps/easy/01_linear_path.txt` contient deux drones, une zone de départ `start`, trois zones intermédiaires et finales définies ainsi :
+- 1 turn for a normal or priority zone.
+- 2 turns for a restricted zone.
+- blocked zones are removed from the graph.
+
+Priority zones are used to break equal-cost ties. The search avoids revisiting a zone that is already in the current path.
+
+### Assignment and scheduling
+
+Drones are distributed across candidate routes according to their estimated cost and the load already assigned to each route. On every turn:
+
+1. drones in transit arrive at their restricted destination;
+2. connection usage is limited by `max_link_capacity`;
+3. destinations must respect zone capacity;
+4. a start zone is released when a drone leaves it;
+5. a drone that arrives during a turn cannot leave again in the same turn.
+
+The `start_hub` and `end_hub` zones have unlimited capacity. Each drone prints a movement only when it actually moves. The simulation stops as soon as every drone is delivered.
+
+## Visual representation
+
+The Pygame window displays a resizable map on a gray background:
+
+- zones are drawn as circles using their configured colors;
+- zone names are displayed below the circles;
+- connections are represented by lines;
+- each connection's maximum capacity is displayed in the middle of the link;
+- every drone is represented by a numbered circle;
+- movements are animated between previous and target positions.
+
+The top panel displays the current turn, the number of delivered drones, and the `RUNNING`, `PAUSED`, or `COMPLETE` state. A drone entering a restricted zone is shown halfway along the connection during transit and then in the destination zone on the following turn.
+
+At each turn, the terminal prints movements in `D<ID>-<zone>` format. For a restricted zone, the format is `D<ID>-<source_zone>-<destination_zone>`.
+
+## Input and output example
+
+### Input
+
+Excerpt from `maps/maps/easy/01_linear_path.txt`:
 
 ```text
 nb_drones: 2
@@ -98,15 +140,11 @@ connection: waypoint1-waypoint2
 connection: waypoint2-goal
 ```
 
-### Sortie attendue
-
-Commande :
+### Expected output
 
 ```sh
-venv/bin/python3 fly_in.py maps/maps/easy/01_linear_path.txt --text
+venv/bin/python3 fly_in.py maps/maps/easy/01_linear_path.txt
 ```
-
-Sortie :
 
 ```text
 === FLY-IN ===
@@ -118,16 +156,14 @@ D2-goal
 Turns: 4
 ```
 
-Chaque ligne avant `Turns: 4` représente un tour. Le drone `D1` suit le trajet puis `D2` démarre au tour suivant, pour une livraison complète en quatre tours.
+Each line before `Turns: 4` represents one turn. D1 follows the route first, while D2 starts on the following turn. When every drone arrives, the window displays the total turn count.
 
-## Performances
+## Measured performance
 
-Résultats mesurés sur les cartes du dépôt :
-
-| Carte | Tours |
-| --- | ---: |
+| Map | Turns |
+|---|---:|
 | Easy: linear path | 4 |
-| Easy: simple fork | 5 |
+| Easy: simple fork | 4 |
 | Easy: basic capacity | 4 |
 | Medium: dead-end trap | 8 |
 | Medium: circular loop | 16 |
@@ -137,9 +173,12 @@ Résultats mesurés sur les cartes du dépôt :
 | Hard: ultimate challenge | 27 |
 | Challenger: impossible dream | 43 |
 
-## Ressources
+## Code quality
 
-- [Documentation Python 3](https://docs.python.org/3/)
-- [Algorithme de Dijkstra](https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm)
-- [Documentation Flake8](https://flake8.pycqa.org/)
-- [Documentation mypy](https://mypy.readthedocs.io/)
+The project uses classes for drones, zones, connections, graphs, and simulation. The graph implementation is custom and does not use prohibited libraries such as NetworkX. Parsed map data is separated from Pygame visualization and simulation scheduling.
+
+## Resources
+
+- [Python 3 documentation](https://docs.python.org/3/)
+- [Pygame documentation](https://www.pygame.org/docs/)
+- [Dijkstra's algorithm](https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm)

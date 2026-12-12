@@ -6,7 +6,7 @@ hub: loop_a 1 0 [color=orange max_drones=2]
 hub: loop_b 2 0 [color=orange max_drones=2]
 hub: loop_c 2 1 [color=orange max_drones=2]
 hub: loop_d 1 1 [color=orange max_drones=2]
-hub: exit_point 3 0 [zone=restricted color=blue]
+hub: exit_point 3 0 [zone=restricted color=blue max_drones=2]
 end_hub: goal 4 0 [color=red]
 
 connection: start-loop_a [max_link_capacity=2]

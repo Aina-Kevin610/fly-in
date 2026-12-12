@@ -1,6 +1,5 @@
 from copy import deepcopy
 from dataclasses import dataclass
-import sys
 from typing import TypedDict
 from shortest_path import PathFinding
 from utils import Graph, GraphError, Zone
@@ -39,26 +38,6 @@ class DroneFlight:
 
 class Simulation:
     """Schedule all drones through the graph one turn at a time."""
-
-    COLOR_CODES = {
-        "black": 30,
-        "red": 31,
-        "green": 32,
-        "yellow": 33,
-        "blue": 34,
-        "purple": 35,
-        "violet": 35,
-        "cyan": 36,
-        "white": 37,
-        "gray": 90,
-        "grey": 90,
-        "orange": 208,
-        "gold": 220,
-        "maroon": 124,
-        "brown": 130,
-        "darkred": 88,
-        "crimson": 160,
-    }
 
     def __init__(self, graph: Graph) -> None:
         """Initialize simulation state and compute candidate paths."""
@@ -162,17 +141,6 @@ class Simulation:
         """Return recorded hub and connection states for every turn."""
         return {"turns": deepcopy(self._turn_data)}
 
-    @classmethod
-    def _colorize(cls, movement: str, zone: Zone) -> str:
-        """Color a movement for interactive terminals."""
-        if not sys.stdout.isatty():
-            return movement
-        color = str(zone.color).lower()
-        code = cls.COLOR_CODES.get(color)
-        if code is None:
-            code = 16 + sum(ord(character) for character in color) % 216
-        return f"\033[38;5;{code}m{movement}\033[0m"
-
     def _advance_turn(self) -> list[tuple[int, str]]:
         """Advance transit arrivals and schedule feasible zone departures."""
         occupancy: dict[Zone, int] = {}
@@ -207,10 +175,7 @@ class Simulation:
             reservations[destination] -= 1
             movements.append((
                 flight.identifier,
-                self._colorize(
-                    f"D{flight.identifier}-{destination.name}",
-                    destination,
-                ),
+                f"D{flight.identifier}-{destination.name}",
             ))
             arrived_this_turn.add(flight.identifier)
             flight.path_index += 1
@@ -267,10 +232,7 @@ class Simulation:
                         occupancy.get(destination, 0) + 1
                     )
                 movement = f"D{flight.identifier}-{destination.name}"
-            movements.append((
-                flight.identifier,
-                self._colorize(movement, destination),
-            ))
+            movements.append((flight.identifier, movement))
 
         self._last_link_usage = link_usage
         return movements
@@ -291,34 +253,11 @@ class Simulation:
         self._turn_data.append(self.get_turn_state())
         return movements
 
-    def run(self, capacity_info: bool = False) -> int:
+    def run(self) -> int:
         """Run and print the simulation, returning the number of turns."""
         while not self.finished:
             movements = self.advance_turn()
             movements.sort(key=lambda movement: movement[0])
             print(" ".join(text for _, text in movements))
-            if capacity_info:
-                self.live()
         print(f"Turns: {self.turn}")
         return self.turn
-
-    def live(self) -> None:
-        """Print capacity usage for the most recently completed turn."""
-        turn = self._turn_data[-1]
-        print("==========================================================")
-        print("turn :", turn["turn"])
-        for connection in turn["connections"]:
-            print(
-                f"Connection {connection['start']}-{connection['end']}: "
-                f"Capacity {connection['used']}/{connection['capacity']} used"
-            )
-
-        for hub in turn["hubs"]:
-            capacity = (
-                str(hub["capacity"])
-                if hub["capacity"] is not None
-                else "unlimited"
-            )
-            print(
-                f"Zone {hub['name']}: {hub['occupied']}/{capacity} drones"
-            )

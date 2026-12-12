@@ -30,7 +30,6 @@ class PygameRenderer:
         self,
         graph: Graph,
         simulation: Simulation,
-        capacity_info: bool = False,
     ) -> None:
         """Prepare the window, fonts, controls, and animation state."""
         pygame.init()
@@ -45,7 +44,6 @@ class PygameRenderer:
         self.graph = graph
         self.parsed_map = graph.parsed_map
         self.simulation = simulation
-        self.capacity_info = capacity_info
         self.zone_by_name = {zone.name: zone for zone in graph.zone}
         self.paused = False
         self.running = True
@@ -363,8 +361,6 @@ class PygameRenderer:
                 ):
                     self.previous_positions = self._drone_positions()
                     self.simulation.advance_turn()
-                    if self.capacity_info:
-                        self.simulation.live()
                     self.target_positions = self._drone_positions()
                     self.animation_started = now
                     self.last_step_time = now
