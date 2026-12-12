@@ -1,3 +1,5 @@
+"""Schedule and simulate drone movements through a Fly-in graph."""
+
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import TypedDict
@@ -6,6 +8,8 @@ from utils import Graph, GraphError, Zone
 
 
 class HubTurnState(TypedDict):
+    """Store zone occupancy for one turn."""
+
     name: str
     drones: list[int]
     occupied: int
@@ -13,6 +17,8 @@ class HubTurnState(TypedDict):
 
 
 class ConnectionTurnState(TypedDict):
+    """Store connection usage for one turn."""
+
     start: str
     end: str
     drones: list[int]
@@ -22,6 +28,8 @@ class ConnectionTurnState(TypedDict):
 
 
 class TurnState(TypedDict):
+    """Store a complete simulation snapshot for one turn."""
+
     turn: int
     hubs: list[HubTurnState]
     connections: list[ConnectionTurnState]
@@ -29,6 +37,8 @@ class TurnState(TypedDict):
 
 @dataclass
 class DroneFlight:
+    """Track one drone's route and current movement state."""
+
     identifier: int
     path: list[Zone]
     path_index: int = 0
@@ -259,5 +269,4 @@ class Simulation:
             movements = self.advance_turn()
             movements.sort(key=lambda movement: movement[0])
             print(" ".join(text for _, text in movements))
-        print(f"Turns: {self.turn}")
         return self.turn

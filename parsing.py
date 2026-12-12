@@ -1,3 +1,4 @@
+"""Parse and validate Fly-in map files."""
 
 import re
 from typing import Any

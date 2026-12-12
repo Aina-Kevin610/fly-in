@@ -19,7 +19,7 @@ venv/bin/python3:
 
 lint:
 	@echo "$(GREEN)checking lint...$(NC)"
-	venv/bin/flake8 .
+	venv/bin/flake8 . --exclude=venv
 	venv/bin/mypy . --warn-return-any \
 		--warn-unused-ignores --ignore-missing-imports \
 		--disallow-untyped-defs --check-untyped-defs

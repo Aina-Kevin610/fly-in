@@ -1,9 +1,14 @@
+"""Dijkstra-like path finding for the Fly-in graph."""
+
 from utils import Graph, GraphError, Zone
 from math import inf
 
 
 class PathFinding:
+    """Find candidate paths between the graph's start and end zones."""
+
     def __init__(self, graph: Graph):
+        """Initialize path-finding state for a graph."""
         self.graph = graph.representation()
         self.start_name = graph.parsed_map["start"]
         self.end_name = graph.parsed_map["end"]
@@ -13,6 +18,7 @@ class PathFinding:
         ]
 
     def get_path(self, state: tuple[Zone, int] | None) -> list[Zone]:
+        """Reconstruct a path from a destination state."""
         path = []
         while state:
             zone, rank = state
@@ -21,6 +27,7 @@ class PathFinding:
         return list(reversed(path))
 
     def get_paths(self) -> list[tuple[int, list[Zone]]]:
+        """Return all finite candidate paths to the end zone."""
         goal = self.find_zone(self.end_name)
         return [
             (int(goal.dist[r]), self.get_path((goal, r)))
@@ -29,6 +36,7 @@ class PathFinding:
         ]
 
     def find_zone(self, zone: str) -> Zone:
+        """Find a zone by name, ignoring letter case."""
         for z in self.graph:
             if z.name.lower() == zone.lower():
                 return z
@@ -36,6 +44,7 @@ class PathFinding:
 
     def relax(self, z: Zone, new_dist: float,
               origin: tuple[Zone, int]) -> None:
+        """Relax a zone state's first or second distance rank."""
         if new_dist < z.dist[0]:
             z.dist[1], z.prev[1] = z.dist[0], z.prev[0]
             z.dist[0], z.prev[0] = new_dist, origin
@@ -43,6 +52,7 @@ class PathFinding:
             z.dist[1], z.prev[1] = new_dist, origin
 
     def resolve(self) -> None:
+        """Resolve candidate paths from the start zone."""
         start = self.find_zone(self.start_name)
         start.dist[0] = 0
         current = (start, 0)

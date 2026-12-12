@@ -1,3 +1,5 @@
+"""Command-line entry point for the Fly-in drone simulation."""
+
 import argparse
 from render import PygameRenderer
 from parsing import Parser
@@ -6,6 +8,11 @@ from simulation import Simulation
 
 
 def main() -> None:
+    """Parse the map and start the Pygame simulation.
+
+    Raises:
+        SystemExit: When map parsing or simulation fails.
+    """
     argument_parser = argparse.ArgumentParser(
         description="Fly-in drone routing"
     )
@@ -15,9 +22,6 @@ def main() -> None:
         default="maps/maps/easy/01_linear_path.txt",
         help="map file to simulate",
     )
-    # argument_parser.add_argument(
-    #     "--"
-    # )
 
     arguments = argument_parser.parse_args()
 
@@ -40,4 +44,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (Exception, BaseException) as e:
+        print(e)
