@@ -1,8 +1,31 @@
+from copy import deepcopy
 from dataclasses import dataclass
 import sys
-
+from typing import TypedDict
 from shortest_path import PathFinding
 from utils import Graph, GraphError, Zone
+
+
+class HubTurnState(TypedDict):
+    name: str
+    drones: list[int]
+    occupied: int
+    capacity: int | None
+
+
+class ConnectionTurnState(TypedDict):
+    start: str
+    end: str
+    drones: list[int]
+    in_transit: int
+    capacity: int
+    used: int
+
+
+class TurnState(TypedDict):
+    turn: int
+    hubs: list[HubTurnState]
+    connections: list[ConnectionTurnState]
 
 
 @dataclass
@@ -53,6 +76,9 @@ class Simulation:
             for connection in graph.connections
         }
         self.flights = self._assign_paths()
+        self.turn = 0
+        self._last_link_usage: dict[tuple[str, str], int] = {}
+        self._turn_data = [self.get_turn_state()]
 
     def _assign_paths(self) -> list[DroneFlight]:
         """Distribute drones across available routes by estimated load."""
@@ -84,6 +110,57 @@ class Simulation:
     @staticmethod
     def _link_key(start: Zone, end: Zone) -> tuple[str, str]:
         return min(start.name, end.name), max(start.name, end.name)
+
+    def get_turn_state(self) -> TurnState:
+        """Build a snapshot of hub occupancy and restricted-link transit."""
+        hub_drones: dict[str, list[int]] = {
+            zone.name: [] for zone in self.graph.zone
+        }
+        link_drones: dict[tuple[str, str], list[int]] = {
+            tuple(sorted((connection.start, connection.end))): []
+            for connection in self.graph.connections
+        }
+
+        for flight in self.flights:
+            if flight.transit_to is not None:
+                origin = flight.path[flight.path_index]
+                key = self._link_key(origin, flight.transit_to)
+                link_drones[key].append(flight.identifier)
+            else:
+                zone = flight.path[flight.path_index]
+                hub_drones[zone.name].append(flight.identifier)
+
+        hubs: list[HubTurnState] = [
+            {
+                "name": zone.name,
+                "drones": hub_drones[zone.name],
+                "occupied": len(hub_drones[zone.name]),
+                "capacity": self._zone_capacity(zone),
+            }
+            for zone in self.graph.zone
+        ]
+        connections: list[ConnectionTurnState] = [
+            {
+                "start": connection.start,
+                "end": connection.end,
+                "drones": link_drones[
+                    tuple(sorted((connection.start, connection.end)))
+                ],
+                "in_transit": len(link_drones[
+                    tuple(sorted((connection.start, connection.end)))
+                ]),
+                "capacity": int(connection.max_link_capacity),
+                "used": self._last_link_usage.get(
+                    tuple(sorted((connection.start, connection.end))), 0
+                ),
+            }
+            for connection in self.graph.connections
+        ]
+        return {"turn": self.turn, "hubs": hubs, "connections": connections}
+
+    def get_data(self) -> dict[str, list[TurnState]]:
+        """Return recorded hub and connection states for every turn."""
+        return {"turns": deepcopy(self._turn_data)}
 
     @classmethod
     def _colorize(cls, movement: str, zone: Zone) -> str:
@@ -195,17 +272,52 @@ class Simulation:
                 self._colorize(movement, destination),
             ))
 
+        self._last_link_usage = link_usage
+        return movements
+
+    @property
+    def finished(self) -> bool:
+        """Return whether all drones have reached the destination."""
+        return all(flight.delivered for flight in self.flights)
+
+    def advance_turn(self) -> list[tuple[int, str]]:
+        """Advance one simulation turn and return its movement labels."""
+        if self.finished:
+            return []
+        movements = self._advance_turn()
+        if not movements:
+            raise GraphError("Simulation deadlock: no drone can move")
+        self.turn += 1
+        self._turn_data.append(self.get_turn_state())
         return movements
 
     def run(self) -> int:
         """Run and print the simulation, returning the number of turns."""
-        turns = 0
-        while not all(flight.delivered for flight in self.flights):
-            movements = self._advance_turn()
-            if not movements:
-                raise GraphError("Simulation deadlock: no drone can move")
+        while not self.finished:
+            movements = self.advance_turn()
             movements.sort(key=lambda movement: movement[0])
             print(" ".join(text for _, text in movements))
-            turns += 1
-        print(f"Turns: {turns}")
-        return turns
+            self.live()
+        print(f"Turns: {self.turn}")
+        return self.turn
+
+    def live(self) -> None:
+        """Print capacity usage for the most recently completed turn."""
+        turn = self._turn_data[-1]
+        print("==========================================================")
+        print("turn :", turn["turn"])
+        for connection in turn["connections"]:
+            print(
+                f"Connection {connection['start']}-{connection['end']}: "
+                f"Capacity {connection['used']}/{connection['capacity']} used"
+            )
+
+        for hub in turn["hubs"]:
+            capacity = (
+                str(hub["capacity"])
+                if hub["capacity"] is not None
+                else "unlimited"
+            )
+            print(
+                f"Zone {hub['name']}: {hub['occupied']}/{capacity} drones"
+            )

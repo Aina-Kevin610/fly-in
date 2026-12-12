@@ -8,3 +8,4 @@ pathspec==1.1.1
 pycodestyle==2.15.0
 pyflakes==4.0.3
 typing_extensions==4.16.0
+pygame==2.6.1

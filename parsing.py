@@ -66,7 +66,7 @@ class Parser:
         metadata: dict[str, str | int] = {}
 
         for item in metadata_block.split():
-            if "=" not in item:
+            if item.count("=") != 1:
                 raise ParseError(
                     f"Line {line_number}: invalid {context} metadata: '{item}'"
                 )
